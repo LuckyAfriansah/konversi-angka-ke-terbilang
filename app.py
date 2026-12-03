@@ -1,5 +1,4 @@
 import base64
-import glob
 import html
 import os
 import re
@@ -14,37 +13,49 @@ st.set_page_config(
 
 
 def muat_gambar_latar() -> str | None:
-    """Mencari file gambar di folder aplikasi dan mengubahnya menjadi Data URI Base64."""
+    """Mencari file gambar (termasuk .jfif) di folder aplikasi dan mengubahnya ke Base64."""
     direktori = os.path.dirname(os.path.abspath(__file__))
-    prioritas = [
+    ekstensi_didukung = (".jpg", ".jpeg", ".png", ".webp", ".jfif")
+    prioritas_nama = (
         "background.jpg",
         "background.jpeg",
         "background.png",
+        "background.jfif",
         "bg.jpg",
         "bg.png",
-    ]
+    )
 
+    semua_file = os.listdir(direktori)
     path_terpilih = None
-    for nama in prioritas:
-        kandidat = os.path.join(direktori, nama)
-        if os.path.exists(kandidat):
-            path_terpilih = kandidat
+
+    # 1. Cek nama file prioritas (tidak peka huruf besar/kecil)
+    for target in prioritas_nama:
+        for nama_file in semua_file:
+            if nama_file.lower() == target:
+                path_terpilih = os.path.join(direktori, nama_file)
+                break
+        if path_terpilih:
             break
 
-    # Jika tidak memakai nama default, ambil file gambar pertama yang ditemukan di repo
+    # 2. Jika tidak memakai nama default, ambil file gambar pertama di folder utama
     if not path_terpilih:
-        ekstensi = ("*.jpg", "*.jpeg", "*.png", "*.webp")
-        semua_gambar = []
-        for ext in ekstensi:
-            semua_gambar.extend(glob.glob(os.path.join(direktori, ext)))
-        if semua_gambar:
-            path_terpilih = sorted(semua_gambar)[0]
+        kandidat_gambar = sorted(
+            f for f in semua_file if f.lower().endswith(ekstensi_didukung)
+        )
+        if kandidat_gambar:
+            path_terpilih = os.path.join(direktori, kandidat_gambar[0])
 
-    if not path_terpilih:
+    if not path_terpilih or not os.path.isfile(path_terpilih):
         return None
 
     ext_file = os.path.splitext(path_terpilih)[1].lower()
-    mime = "image/png" if ext_file == ".png" else "image/webp" if ext_file == ".webp" else "image/jpeg"
+    if ext_file == ".png":
+        mime = "image/png"
+    elif ext_file == ".webp":
+        mime = "image/webp"
+    else:
+        # .jpg, .jpeg, dan .jfif menggunakan MIME image/jpeg
+        mime = "image/jpeg"
 
     with open(path_terpilih, "rb") as f:
         encoded = base64.b64encode(f.read()).decode("utf-8")
@@ -55,19 +66,23 @@ data_uri_bg = muat_gambar_latar()
 
 if data_uri_bg:
     css_background = f"""
-    [data-testid="stAppViewContainer"] {{
+    [data-testid="stApp"],
+    [data-testid="stAppViewContainer"],
+    .stApp {{
         background-image: linear-gradient(rgba(15, 23, 42, 0.18), rgba(15, 23, 42, 0.35)),
-                          url("{data_uri_bg}");
-        background-size: cover;
-        background-position: center 20%;
-        background-repeat: no-repeat;
-        background-attachment: fixed;
+                          url("{data_uri_bg}") !important;
+        background-size: cover !important;
+        background-position: center 20% !important;
+        background-repeat: no-repeat !important;
+        background-attachment: fixed !important;
     }}
     """
 else:
     css_background = """
-    [data-testid="stAppViewContainer"] {
-        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    [data-testid="stApp"],
+    [data-testid="stAppViewContainer"],
+    .stApp {
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
     }
     """
 
@@ -89,7 +104,7 @@ html, body, [class*="css"] {{
 
 /* Panel kaca transparan agar gambar latar tetap terlihat jelas */
 [data-testid="stMainBlockContainer"] {{
-    background: rgba(15, 23, 42, 0.66);
+    background: rgba(15, 23, 42, 0.65);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border: 1px solid rgba(255, 255, 255, 0.22);
@@ -377,78 +392,4 @@ st.caption("⚡ Coba cepat dengan contoh angka:")
 c1, c2, c3, c4 = st.columns(4)
 c1.button("100.000", on_click=isi_contoh, args=("100.000",), use_container_width=True)
 c2.button(
-    "1.500.000", on_click=isi_contoh, args=("1.500.000",), use_container_width=True
-)
-c3.button("25,75", on_click=isi_contoh, args=("25,75",), use_container_width=True)
-c4.button("-450.000", on_click=isi_contoh, args=("-450.000",), use_container_width=True)
-
-st.write("")
-
-# --- Pengaturan Output ---
-col_mode, col_case = st.columns(2)
-with col_mode:
-    mode = st.selectbox(
-        "Format Satuan",
-        options=["Mata Uang (Rupiah)", "Angka Biasa"],
-    )
-with col_case:
-    gaya_huruf = st.selectbox(
-        "Gaya Kapitalisasi",
-        options=["Huruf Awal Kapital", "KAPITAL SEMUA", "Judul (Title Case)"],
-    )
-
-# --- Tampilan Hasil Konversi ---
-input_saat_ini = st.session_state.angka_input
-if input_saat_ini:
-    try:
-        is_rupiah = mode == "Mata Uang (Rupiah)"
-        angka_rapi, hasil_teks = konversi_terbilang(
-            input_saat_ini, mode_rupiah=is_rupiah, gaya_huruf=gaya_huruf
-        )
-
-        st.markdown(
-            f"""
-<div class="result-card">
-    <div class="result-label">Hasil Terbilang</div>
-    <div class="result-number-preview">Nominal: {html.escape(angka_rapi)}</div>
-    <p class="result-text">"{html.escape(hasil_teks)}"</p>
-</div>
-""",
-            unsafe_allow_html=True,
-        )
-
-        st.caption("Klik ikon salin di pojok kanan kotak berikut untuk menyalin teks:")
-        st.code(hasil_teks, language=None)
-
-        item_baru = (angka_rapi, hasil_teks)
-        if not st.session_state.riwayat or st.session_state.riwayat[0] != item_baru:
-            st.session_state.riwayat.insert(0, item_baru)
-            st.session_state.riwayat = st.session_state.riwayat[:5]
-
-    except ValueError as err:
-        st.error(f"⚠️ {err}")
-
-# --- Bagian Riwayat & Panduan ---
-if st.session_state.riwayat:
-    with st.expander("🕒 Riwayat Konversi Terakhir", expanded=False):
-        for nominal, teks in st.session_state.riwayat:
-            st.markdown(f"**{nominal}** → *{teks}*")
-
-with st.expander("📘 Aturan Format Penulisan Angka"):
-    st.markdown(
-        """
-        * **Pemisah Ribuan:** Gunakan tanda titik (`.`) setiap 3 digit, misalnya `100.000` atau `2.500.000` (tanpa titik juga tetap diterima).
-        * **Pemisah Desimal:** Gunakan tanda koma (`,`), misalnya `12,05` dibaca *Dua belas koma nol lima*.
-        * **Bilangan Negatif:** Awali dengan tanda minus (`-`), misalnya `-50.000` dibaca *Minus lima puluh ribu*.
-        * **Batas Maksimal:** Mendukung konversi hingga skala **999 Kuadriliun**.
-        """
-    )
-
-st.markdown(
-    """
-<div class="footer-note">
-    Aplikasi Konversi Angka ke Terbilang Bahasa Indonesia • Dibuat dengan Python & Streamlit
-</div>
-""",
-    unsafe_allow_html=True,
-)
+    "1.500.000", on_click=isi_contoh,
