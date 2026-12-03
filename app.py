@@ -12,36 +12,78 @@ st.set_page_config(
 )
 
 
-def muat_gambar_base64(path_file: str) -> str | None:
-    """Membaca file gambar lokal dan mengubahnya ke string Base64 untuk CSS."""
-    if not os.path.exists(path_file):
+def muat_gambar_latar() -> str | None:
+    """Mencari file animasi GIF atau gambar di folder repo dan mengubahnya ke Data URI Base64."""
+    direktori = os.path.dirname(os.path.abspath(__file__))
+    ekstensi_didukung = (".gif", ".webp", ".jpg", ".jpeg", ".png", ".jfif")
+    semua_file = os.listdir(direktori)
+
+    # Prioritaskan file .gif terlebih dahulu agar animasi langsung aktif
+    kandidat_gif = sorted(f for f in semua_file if f.lower().endswith(".gif"))
+    kandidat_lain = sorted(
+        f
+        for f in semua_file
+        if f.lower().endswith(ekstensi_didukung) and not f.lower().endswith(".gif")
+    )
+
+    daftar_kandidat = kandidat_gif + kandidat_lain
+    if not daftar_kandidat:
         return None
-    with open(path_file, "rb") as file_gambar:
-        return base64.b64encode(file_gambar.read()).decode("utf-8")
+
+    path_terpilih = os.path.join(direktori, daftar_kandidat[0])
+    if not os.path.isfile(path_terpilih):
+        return None
+
+    with open(path_terpilih, "rb") as f:
+        raw_bytes = f.read()
+
+    # Deteksi tipe MIME berdasarkan isi header file (agar GIF tetap bergerak meski ekstensi berubah)
+    ext_file = os.path.splitext(path_terpilih)[1].lower()
+    if raw_bytes[:6] in (b"GIF87a", b"GIF89a") or ext_file == ".gif":
+        mime = "image/gif"
+    elif ext_file == ".png":
+        mime = "image/png"
+    elif ext_file == ".webp":
+        mime = "image/webp"
+    else:
+        mime = "image/jpeg"
+
+    encoded = base64.b64encode(raw_bytes).decode("utf-8")
+    return f"data:{mime};base64,{encoded}"
 
 
-# Muat gambar latar belakang (pastikan nama file di GitHub adalah background.jpg)
-bg_base64 = muat_gambar_base64("background.jpg")
+data_uri_bg = muat_gambar_latar()
 
-if bg_base64:
+if data_uri_bg:
     css_background = f"""
-    [data-testid="stAppViewContainer"] {{
-        background-image: linear-gradient(rgba(15, 23, 42, 0.25), rgba(15, 23, 42, 0.45)),
-                          url("data:image/jpeg;base64,{bg_base64}");
-        background-size: cover;
-        background-position: center top;
-        background-repeat: no-repeat;
-        background-attachment: fixed;
+    [data-testid="stApp"],
+    [data-testid="stAppViewContainer"],
+    .stApp {{
+        background-image: linear-gradient(rgba(15, 23, 42, 0.15), rgba(15, 23, 42, 0.30)),
+                          url("{data_uri_bg}") !important;
+        background-size: cover !important;
+        background-position: center center !important;
+        background-repeat: no-repeat !important;
+        background-attachment: fixed !important;
     }}
     """
 else:
     css_background = """
-    [data-testid="stAppViewContainer"] {
-        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    @keyframes gradientFlow {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+    }
+    [data-testid="stApp"],
+    [data-testid="stAppViewContainer"],
+    .stApp {
+        background: linear-gradient(-45deg, #0f172a, #0f766e, #0284c7, #1e293b) !important;
+        background-size: 400% 400% !important;
+        animation: gradientFlow 12s ease infinite !important;
     }
     """
 
-# --- Custom CSS (Background + Glassmorphism UI) ---
+# --- Custom CSS (Animated Background + Glassmorphism UI) ---
 st.markdown(
     f"""
 <style>
@@ -53,46 +95,49 @@ html, body, [class*="css"] {{
 
 {css_background}
 
-/* Transparankan header bawaan Streamlit agar gambar latar penuh sampai atas */
 [data-testid="stHeader"] {{
     background: transparent !important;
 }}
 
-/* Panel utama bergaya kaca buram (Glassmorphism) agar teks mudah dibaca */
+@keyframes borderGlow {{
+    0%, 100% {{ box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 18px rgba(56, 189, 248, 0.25); }}
+    50% {{ box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 28px rgba(251, 146, 60, 0.35); }}
+}}
+
+/* Panel kaca transparan agar animasi background tetap terlihat jelas */
 [data-testid="stMainBlockContainer"] {{
-    background: rgba(15, 23, 42, 0.78);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(15, 23, 42, 0.62);
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+    border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: 22px;
     padding: 2rem 2.2rem;
     margin-top: 1.5rem;
     margin-bottom: 2rem;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    animation: borderGlow 6s ease-in-out infinite;
 }}
 
-/* Pastikan warna label dan teks di dalam panel selalu kontras */
 [data-testid="stMainBlockContainer"] label,
 [data-testid="stMainBlockContainer"] [data-testid="stWidgetLabel"] p,
 [data-testid="stMainBlockContainer"] .stCaption,
 [data-testid="stMainBlockContainer"] p,
 [data-testid="stMainBlockContainer"] li {{
-    color: #f1f5f9 !important;
+    color: #f8fafc !important;
 }}
 
 .hero-card {{
-    background: linear-gradient(135deg, rgba(15, 118, 110, 0.92) 0%, rgba(2, 132, 199, 0.92) 100%);
-    padding: 1.6rem 1.8rem;
+    background: linear-gradient(135deg, rgba(15, 118, 110, 0.85) 0%, rgba(2, 132, 199, 0.85) 100%);
+    padding: 1.5rem 1.8rem;
     border-radius: 16px;
     color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.25);
     box-shadow: 0 10px 25px rgba(2, 132, 199, 0.25);
     margin-bottom: 1.4rem;
 }}
 
 .hero-badge {{
     display: inline-block;
-    background: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.22);
     padding: 4px 12px;
     border-radius: 999px;
     font-size: 0.74rem;
@@ -115,12 +160,12 @@ html, body, [class*="css"] {{
     font-size: 0.92rem;
     margin-top: 0.4rem;
     margin-bottom: 0;
-    color: rgba(255, 255, 255, 0.92) !important;
+    color: rgba(255, 255, 255, 0.95) !important;
 }}
 
 .result-card {{
-    background: rgba(16, 185, 129, 0.16);
-    border: 1px solid rgba(52, 211, 153, 0.45);
+    background: rgba(16, 185, 129, 0.22);
+    border: 1px solid rgba(52, 211, 153, 0.50);
     border-left: 6px solid #10b981;
     border-radius: 14px;
     padding: 1.3rem 1.45rem;
@@ -139,7 +184,7 @@ html, body, [class*="css"] {{
 
 .result-number-preview {{
     font-size: 0.9rem;
-    color: #cbd5e1 !important;
+    color: #e2e8f0 !important;
     margin-bottom: 0.45rem;
     font-family: monospace;
 }}
@@ -155,24 +200,24 @@ html, body, [class*="css"] {{
 .stButton > button {{
     border-radius: 10px;
     font-weight: 600;
-    background-color: rgba(30, 41, 59, 0.85) !important;
+    background-color: rgba(30, 41, 59, 0.80) !important;
     color: #f8fafc !important;
-    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    border: 1px solid rgba(255, 255, 255, 0.25) !important;
     transition: all 0.2s ease;
 }}
 
 .stButton > button:hover {{
     border-color: #38bdf8 !important;
-    background-color: rgba(2, 132, 199, 0.45) !important;
+    background-color: rgba(2, 132, 199, 0.55) !important;
 }}
 
 .footer-note {{
     text-align: center;
     font-size: 0.8rem;
-    color: rgba(241, 245, 249, 0.7) !important;
+    color: rgba(248, 250, 252, 0.78) !important;
     margin-top: 2rem;
     padding-top: 1rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.15);
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
 }}
 </style>
 """,
