@@ -59,17 +59,16 @@ def terbilang_bulat(n: int) -> str:
     else:
         raise ValueError("Angka melebihi batas maksimal (999 kuadriliun).")
 
-    # Menghapus spasi berlebih jika sisa bagi bernilai 0
     return " ".join(hasil.split())
 
 
 def konversi_terbilang(teks_input: str, mode_rupiah: bool = False) -> str:
-    """Memvalidasi input string dan mengonversinya ke format terbilang lengkap."""
+    """Memvalidasi format angka Indonesia (titik = ribuan, koma = desimal) dan mengonversinya."""
     bersih = teks_input.strip().replace(" ", "")
     if not bersih:
         raise ValueError("Input tidak boleh kosong.")
 
-    # Cek tanda negatif di awal
+    # Cek tanda negatif atau positif di awal
     is_negatif = False
     if bersih.startswith("-"):
         is_negatif = True
@@ -77,22 +76,28 @@ def konversi_terbilang(teks_input: str, mode_rupiah: bool = False) -> str:
     elif bersih.startswith("+"):
         bersih = bersih[1:]
 
-    # Normalisasi tanda koma menjadi titik sebagai pemisah desimal
-    bersih = bersih.replace(",", ".")
+    # Pisahkan bagian bulat dan desimal menggunakan koma (,)
+    if bersih.count(",") > 1:
+        raise ValueError("Tanda koma (,) desimal hanya boleh digunakan satu kali.")
 
-    # Validasi agar hanya berisi digit angka dan maksimal satu titik desimal
-    if not re.fullmatch(r"\d+(\.\d+)?", bersih):
+    if "," in bersih:
+        bagian_bulat_str, bagian_desimal = bersih.split(",", maxsplit=1)
+        if not bagian_desimal.isdigit():
+            raise ValueError("Angka di belakang koma (,) tidak valid.")
+    else:
+        bagian_bulat_str, bagian_desimal = bersih, ""
+
+    # Validasi bagian bulat: boleh tanpa titik (100000) atau bertitik per 3 digit (100.000)
+    pola_tanpa_titik = re.fullmatch(r"\d+", bagian_bulat_str)
+    pola_dengan_titik = re.fullmatch(r"\d{1,3}(\.\d{3})+", bagian_bulat_str)
+
+    if not (pola_tanpa_titik or pola_dengan_titik):
         raise ValueError(
-            "Format tidak valid. Masukkan angka saja tanpa pemisah ribuan (gunakan titik atau koma untuk desimal)."
+            "Format angka tidak valid. Gunakan titik (.) per 3 digit untuk ribuan (contoh: 100.000) dan koma (,) untuk desimal (contoh: 12,5)."
         )
 
-    # Pisahkan bagian bulat dan bagian desimal
-    if "." in bersih:
-        bagian_bulat, bagian_desimal = bersih.split(".", maxsplit=1)
-    else:
-        bagian_bulat, bagian_desimal = bersih, ""
-
-    angka_bulat = int(bagian_bulat)
+    # Hapus titik pemisah ribuan sebelum diubah ke integer
+    angka_bulat = int(bagian_bulat_str.replace(".", ""))
 
     # Konversi bagian bulat
     kata_bulat = "nol" if angka_bulat == 0 else terbilang_bulat(angka_bulat)
@@ -104,12 +109,12 @@ def konversi_terbilang(teks_input: str, mode_rupiah: bool = False) -> str:
     else:
         hasil = kata_bulat
 
-    # Tambahkan awalan 'minus' jika bernilai negatif dan bukan nol
+    # Tambahkan awalan 'minus' jika negatif dan bernilai bukan nol
     nilai_nol = angka_bulat == 0 and (not bagian_desimal or int(bagian_desimal) == 0)
     if is_negatif and not nilai_nol:
         hasil = f"minus {hasil}"
 
-    # Tambahkan satuan 'rupiah' jika mode mata uang dipilih
+    # Tambahkan akhiran 'rupiah' jika mode mata uang dipilih
     if mode_rupiah:
         hasil = f"{hasil} rupiah"
 
@@ -128,21 +133,18 @@ st.write(
     "Aplikasi pengubah bilangan bulat, negatif, dan desimal menjadi teks terbilang dalam Bahasa Indonesia."
 )
 
-# Input angka dari pengguna
 input_angka = st.text_input(
     "Masukkan Angka:",
-    placeholder="Contoh: 1542500 atau -125.5",
-    help="Ketik angka tanpa titik pemisah ribuan. Gunakan titik (.) atau koma (,) untuk angka desimal.",
+    placeholder="Contoh: 100.000 atau 1.500.000,75",
+    help="Gunakan titik (.) sebagai pemisah ribuan per 3 digit dan koma (,) untuk angka desimal.",
 )
 
-# Pilihan mode output
 mode = st.radio(
     "Pilih Format Output:",
     options=["Angka Biasa", "Mata Uang (Rupiah)"],
     horizontal=True,
 )
 
-# Proses konversi saat input diisi
 if input_angka:
     try:
         is_rupiah = mode == "Mata Uang (Rupiah)"
@@ -153,15 +155,13 @@ if input_angka:
     except ValueError as err:
         st.error(f"Kesalahan Input: {err}")
 
-# Panduan singkat pengujian
 with st.expander("Lihat Contoh Uji Coba"):
     st.markdown(
         """
-        * **Angka Nol:** `0` → *Nol*
-        * **Belasan & Ratusan:** `11` → *Sebelas* | `100` → *Seratus*
-        * **Ribuan:** `1000` → *Seribu* | `1150` → *Seribu seratus lima puluh*
-        * **Jutaan:** `2500000` → *Dua juta lima ratus ribu*
-        * **Negatif:** `-450` → *Minus empat ratus lima puluh*
-        * **Desimal:** `12.05` → *Dua belas koma nol lima*
+        * **Ribuan dengan titik:** `100.000` → *Seratus ribu*
+        * **Jutaan dengan titik:** `2.500.000` → *Dua juta lima ratus ribu*
+        * **Tanpa titik:** `100000` → *Seratus ribu*
+        * **Negatif:** `-450.000` → *Minus empat ratus lima puluh ribu*
+        * **Desimal dengan koma:** `12,05` → *Dua belas koma nol lima*
         """
     )
