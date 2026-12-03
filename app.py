@@ -1,4 +1,6 @@
+import base64
 import html
+import os
 import re
 import streamlit as st
 
@@ -9,99 +11,169 @@ st.set_page_config(
     layout="centered",
 )
 
-# --- Custom CSS untuk Tampilan Modern (Adaptif Dark & Light Mode) ---
-st.markdown(
+
+def muat_gambar_base64(path_file: str) -> str | None:
+    """Membaca file gambar lokal dan mengubahnya ke string Base64 untuk CSS."""
+    if not os.path.exists(path_file):
+        return None
+    with open(path_file, "rb") as file_gambar:
+        return base64.b64encode(file_gambar.read()).decode("utf-8")
+
+
+# Muat gambar latar belakang (pastikan nama file di GitHub adalah background.jpg)
+bg_base64 = muat_gambar_base64("background.jpg")
+
+if bg_base64:
+    css_background = f"""
+    [data-testid="stAppViewContainer"] {{
+        background-image: linear-gradient(rgba(15, 23, 42, 0.25), rgba(15, 23, 42, 0.45)),
+                          url("data:image/jpeg;base64,{bg_base64}");
+        background-size: cover;
+        background-position: center top;
+        background-repeat: no-repeat;
+        background-attachment: fixed;
+    }}
     """
+else:
+    css_background = """
+    [data-testid="stAppViewContainer"] {
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    }
+    """
+
+# --- Custom CSS (Background + Glassmorphism UI) ---
+st.markdown(
+    f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
 
-html, body, [class*="css"] {
+html, body, [class*="css"] {{
     font-family: 'Plus Jakarta Sans', sans-serif;
-}
+}}
 
-.hero-card {
-    background: linear-gradient(135deg, #0f766e 0%, #0284c7 100%);
-    padding: 1.8rem 2rem;
-    border-radius: 18px;
+{css_background}
+
+/* Transparankan header bawaan Streamlit agar gambar latar penuh sampai atas */
+[data-testid="stHeader"] {{
+    background: transparent !important;
+}}
+
+/* Panel utama bergaya kaca buram (Glassmorphism) agar teks mudah dibaca */
+[data-testid="stMainBlockContainer"] {{
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 22px;
+    padding: 2rem 2.2rem;
+    margin-top: 1.5rem;
+    margin-bottom: 2rem;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}}
+
+/* Pastikan warna label dan teks di dalam panel selalu kontras */
+[data-testid="stMainBlockContainer"] label,
+[data-testid="stMainBlockContainer"] [data-testid="stWidgetLabel"] p,
+[data-testid="stMainBlockContainer"] .stCaption,
+[data-testid="stMainBlockContainer"] p,
+[data-testid="stMainBlockContainer"] li {{
+    color: #f1f5f9 !important;
+}}
+
+.hero-card {{
+    background: linear-gradient(135deg, rgba(15, 118, 110, 0.92) 0%, rgba(2, 132, 199, 0.92) 100%);
+    padding: 1.6rem 1.8rem;
+    border-radius: 16px;
     color: #ffffff;
-    box-shadow: 0 10px 25px rgba(2, 132, 199, 0.22);
-    margin-bottom: 1.5rem;
-}
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 10px 25px rgba(2, 132, 199, 0.25);
+    margin-bottom: 1.4rem;
+}}
 
-.hero-badge {
+.hero-badge {{
     display: inline-block;
-    background: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.2);
     padding: 4px 12px;
     border-radius: 999px;
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    margin-bottom: 0.6rem;
-}
+    margin-bottom: 0.55rem;
+    color: #ffffff !important;
+}}
 
-.hero-title {
-    font-size: 1.85rem;
+.hero-title {{
+    font-size: 1.75rem;
     font-weight: 800;
     margin: 0;
     line-height: 1.25;
-    color: #ffffff;
-}
+    color: #ffffff !important;
+}}
 
-.hero-subtitle {
-    font-size: 0.95rem;
-    margin-top: 0.45rem;
+.hero-subtitle {{
+    font-size: 0.92rem;
+    margin-top: 0.4rem;
     margin-bottom: 0;
-    color: rgba(255, 255, 255, 0.9);
-}
+    color: rgba(255, 255, 255, 0.92) !important;
+}}
 
-.result-card {
-    background: rgba(16, 185, 129, 0.10);
-    border: 1px solid rgba(16, 185, 129, 0.35);
+.result-card {{
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.45);
     border-left: 6px solid #10b981;
     border-radius: 14px;
-    padding: 1.35rem 1.5rem;
+    padding: 1.3rem 1.45rem;
     margin-top: 0.8rem;
     margin-bottom: 1rem;
-}
+}}
 
-.result-label {
-    font-size: 0.78rem;
+.result-label {{
+    font-size: 0.76rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #10b981;
-    margin-bottom: 0.35rem;
-}
+    color: #34d399 !important;
+    margin-bottom: 0.3rem;
+}}
 
-.result-number-preview {
+.result-number-preview {{
     font-size: 0.9rem;
-    opacity: 0.8;
-    margin-bottom: 0.5rem;
+    color: #cbd5e1 !important;
+    margin-bottom: 0.45rem;
     font-family: monospace;
-}
+}}
 
-.result-text {
-    font-size: 1.25rem;
+.result-text {{
+    font-size: 1.22rem;
     font-weight: 700;
     line-height: 1.5;
     margin: 0;
-}
+    color: #ffffff !important;
+}}
 
-.stButton > button {
+.stButton > button {{
     border-radius: 10px;
     font-weight: 600;
+    background-color: rgba(30, 41, 59, 0.85) !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
     transition: all 0.2s ease;
-}
+}}
 
-.footer-note {
+.stButton > button:hover {{
+    border-color: #38bdf8 !important;
+    background-color: rgba(2, 132, 199, 0.45) !important;
+}}
+
+.footer-note {{
     text-align: center;
     font-size: 0.8rem;
-    opacity: 0.65;
-    margin-top: 2.5rem;
+    color: rgba(241, 245, 249, 0.7) !important;
+    margin-top: 2rem;
     padding-top: 1rem;
-    border-top: 1px solid rgba(128, 128, 128, 0.2);
-}
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+}}
 </style>
 """,
     unsafe_allow_html=True,
@@ -217,14 +289,12 @@ def konversi_terbilang(
     if mode_rupiah:
         hasil = f"{hasil} rupiah"
 
-    # Format tampilan angka rapi dengan pemisah ribuan titik
     bulat_rapi = f"{angka_bulat:,}".replace(",", ".")
     tanda = "-" if (is_negatif and not nilai_nol) else ""
     desimal_rapi = f",{bagian_desimal}" if bagian_desimal else ""
     awalan_rp = "Rp " if mode_rupiah else ""
     angka_terformat = f"{awalan_rp}{tanda}{bulat_rapi}{desimal_rapi}"
 
-    # Terapkan gaya kapitalisasi huruf
     if gaya_huruf == "KAPITAL SEMUA":
         hasil_akhir = hasil.upper()
     elif gaya_huruf == "Judul (Title Case)":
@@ -235,7 +305,7 @@ def konversi_terbilang(
     return angka_terformat, hasil_akhir
 
 
-# --- State Management untuk Tombol Contoh & Riwayat ---
+# --- State Management ---
 if "angka_input" not in st.session_state:
     st.session_state.angka_input = ""
 if "riwayat" not in st.session_state:
@@ -286,7 +356,7 @@ c4.button("-450.000", on_click=isi_contoh, args=("-450.000",), use_container_wid
 
 st.write("")
 
-# --- Pengaturan Output (2 Kolom) ---
+# --- Pengaturan Output ---
 col_mode, col_case = st.columns(2)
 with col_mode:
     mode = st.selectbox(
@@ -319,11 +389,9 @@ if input_saat_ini:
             unsafe_allow_html=True,
         )
 
-        # Fitur salin teks instan
         st.caption("Klik ikon salin di pojok kanan kotak berikut untuk menyalin teks:")
         st.code(hasil_teks, language=None)
 
-        # Simpan ke riwayat jika berbeda dari entri terakhir
         item_baru = (angka_rapi, hasil_teks)
         if not st.session_state.riwayat or st.session_state.riwayat[0] != item_baru:
             st.session_state.riwayat.insert(0, item_baru)
