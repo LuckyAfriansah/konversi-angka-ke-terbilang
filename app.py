@@ -12,81 +12,36 @@ st.set_page_config(
 )
 
 
-def muat_gambar_latar() -> str | None:
-    """Mencari file gambar (termasuk .jfif) di folder aplikasi dan mengubahnya ke Base64."""
-    direktori = os.path.dirname(os.path.abspath(__file__))
-    ekstensi_didukung = (".jpg", ".jpeg", ".png", ".webp", ".jfif")
-    prioritas_nama = (
-        "background.jpg",
-        "background.jpeg",
-        "background.png",
-        "background.jfif",
-        "bg.jpg",
-        "bg.png",
-    )
-
-    semua_file = os.listdir(direktori)
-    path_terpilih = None
-
-    # 1. Cek nama file prioritas (tidak peka huruf besar/kecil)
-    for target in prioritas_nama:
-        for nama_file in semua_file:
-            if nama_file.lower() == target:
-                path_terpilih = os.path.join(direktori, nama_file)
-                break
-        if path_terpilih:
-            break
-
-    # 2. Jika tidak memakai nama default, ambil file gambar pertama di folder utama
-    if not path_terpilih:
-        kandidat_gambar = sorted(
-            f for f in semua_file if f.lower().endswith(ekstensi_didukung)
-        )
-        if kandidat_gambar:
-            path_terpilih = os.path.join(direktori, kandidat_gambar[0])
-
-    if not path_terpilih or not os.path.isfile(path_terpilih):
+def muat_gambar_base64(path_file: str) -> str | None:
+    """Membaca file gambar lokal dan mengubahnya ke string Base64 untuk CSS."""
+    if not os.path.exists(path_file):
         return None
-
-    ext_file = os.path.splitext(path_terpilih)[1].lower()
-    if ext_file == ".png":
-        mime = "image/png"
-    elif ext_file == ".webp":
-        mime = "image/webp"
-    else:
-        # .jpg, .jpeg, dan .jfif menggunakan MIME image/jpeg
-        mime = "image/jpeg"
-
-    with open(path_terpilih, "rb") as f:
-        encoded = base64.b64encode(f.read()).decode("utf-8")
-    return f"data:{mime};base64,{encoded}"
+    with open(path_file, "rb") as file_gambar:
+        return base64.b64encode(file_gambar.read()).decode("utf-8")
 
 
-data_uri_bg = muat_gambar_latar()
+# Muat gambar latar belakang (pastikan nama file di GitHub adalah background.jpg)
+bg_base64 = muat_gambar_base64("background.jpg")
 
-if data_uri_bg:
+if bg_base64:
     css_background = f"""
-    [data-testid="stApp"],
-    [data-testid="stAppViewContainer"],
-    .stApp {{
-        background-image: linear-gradient(rgba(15, 23, 42, 0.18), rgba(15, 23, 42, 0.35)),
-                          url("{data_uri_bg}") !important;
-        background-size: cover !important;
-        background-position: center 20% !important;
-        background-repeat: no-repeat !important;
-        background-attachment: fixed !important;
+    [data-testid="stAppViewContainer"] {{
+        background-image: linear-gradient(rgba(15, 23, 42, 0.25), rgba(15, 23, 42, 0.45)),
+                          url("data:image/jpeg;base64,{bg_base64}");
+        background-size: cover;
+        background-position: center top;
+        background-repeat: no-repeat;
+        background-attachment: fixed;
     }}
     """
 else:
     css_background = """
-    [data-testid="stApp"],
-    [data-testid="stAppViewContainer"],
-    .stApp {
-        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+    [data-testid="stAppViewContainer"] {
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
     }
     """
 
-# --- Custom CSS (Background + Glassmorphism Transparan) ---
+# --- Custom CSS (Background + Glassmorphism UI) ---
 st.markdown(
     f"""
 <style>
@@ -98,16 +53,17 @@ html, body, [class*="css"] {{
 
 {css_background}
 
+/* Transparankan header bawaan Streamlit agar gambar latar penuh sampai atas */
 [data-testid="stHeader"] {{
     background: transparent !important;
 }}
 
-/* Panel kaca transparan agar gambar latar tetap terlihat jelas */
+/* Panel utama bergaya kaca buram (Glassmorphism) agar teks mudah dibaca */
 [data-testid="stMainBlockContainer"] {{
-    background: rgba(15, 23, 42, 0.65);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 22px;
     padding: 2rem 2.2rem;
     margin-top: 1.5rem;
@@ -115,27 +71,28 @@ html, body, [class*="css"] {{
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
 }}
 
+/* Pastikan warna label dan teks di dalam panel selalu kontras */
 [data-testid="stMainBlockContainer"] label,
 [data-testid="stMainBlockContainer"] [data-testid="stWidgetLabel"] p,
 [data-testid="stMainBlockContainer"] .stCaption,
 [data-testid="stMainBlockContainer"] p,
 [data-testid="stMainBlockContainer"] li {{
-    color: #f8fafc !important;
+    color: #f1f5f9 !important;
 }}
 
 .hero-card {{
-    background: linear-gradient(135deg, rgba(15, 118, 110, 0.85) 0%, rgba(2, 132, 199, 0.85) 100%);
-    padding: 1.5rem 1.8rem;
+    background: linear-gradient(135deg, rgba(15, 118, 110, 0.92) 0%, rgba(2, 132, 199, 0.92) 100%);
+    padding: 1.6rem 1.8rem;
     border-radius: 16px;
     color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.2);
     box-shadow: 0 10px 25px rgba(2, 132, 199, 0.25);
     margin-bottom: 1.4rem;
 }}
 
 .hero-badge {{
     display: inline-block;
-    background: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.2);
     padding: 4px 12px;
     border-radius: 999px;
     font-size: 0.74rem;
@@ -158,12 +115,12 @@ html, body, [class*="css"] {{
     font-size: 0.92rem;
     margin-top: 0.4rem;
     margin-bottom: 0;
-    color: rgba(255, 255, 255, 0.95) !important;
+    color: rgba(255, 255, 255, 0.92) !important;
 }}
 
 .result-card {{
-    background: rgba(16, 185, 129, 0.20);
-    border: 1px solid rgba(52, 211, 153, 0.50);
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.45);
     border-left: 6px solid #10b981;
     border-radius: 14px;
     padding: 1.3rem 1.45rem;
@@ -182,7 +139,7 @@ html, body, [class*="css"] {{
 
 .result-number-preview {{
     font-size: 0.9rem;
-    color: #e2e8f0 !important;
+    color: #cbd5e1 !important;
     margin-bottom: 0.45rem;
     font-family: monospace;
 }}
@@ -198,24 +155,24 @@ html, body, [class*="css"] {{
 .stButton > button {{
     border-radius: 10px;
     font-weight: 600;
-    background-color: rgba(30, 41, 59, 0.80) !important;
+    background-color: rgba(30, 41, 59, 0.85) !important;
     color: #f8fafc !important;
-    border: 1px solid rgba(255, 255, 255, 0.25) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
     transition: all 0.2s ease;
 }}
 
 .stButton > button:hover {{
     border-color: #38bdf8 !important;
-    background-color: rgba(2, 132, 199, 0.55) !important;
+    background-color: rgba(2, 132, 199, 0.45) !important;
 }}
 
 .footer-note {{
     text-align: center;
     font-size: 0.8rem;
-    color: rgba(248, 250, 252, 0.78) !important;
+    color: rgba(241, 245, 249, 0.7) !important;
     margin-top: 2rem;
     padding-top: 1rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.18);
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
 }}
 </style>
 """,
@@ -392,4 +349,78 @@ st.caption("⚡ Coba cepat dengan contoh angka:")
 c1, c2, c3, c4 = st.columns(4)
 c1.button("100.000", on_click=isi_contoh, args=("100.000",), use_container_width=True)
 c2.button(
-    "1.500.000", on_click=isi_contoh,
+    "1.500.000", on_click=isi_contoh, args=("1.500.000",), use_container_width=True
+)
+c3.button("25,75", on_click=isi_contoh, args=("25,75",), use_container_width=True)
+c4.button("-450.000", on_click=isi_contoh, args=("-450.000",), use_container_width=True)
+
+st.write("")
+
+# --- Pengaturan Output ---
+col_mode, col_case = st.columns(2)
+with col_mode:
+    mode = st.selectbox(
+        "Format Satuan",
+        options=["Mata Uang (Rupiah)", "Angka Biasa"],
+    )
+with col_case:
+    gaya_huruf = st.selectbox(
+        "Gaya Kapitalisasi",
+        options=["Huruf Awal Kapital", "KAPITAL SEMUA", "Judul (Title Case)"],
+    )
+
+# --- Tampilan Hasil Konversi ---
+input_saat_ini = st.session_state.angka_input
+if input_saat_ini:
+    try:
+        is_rupiah = mode == "Mata Uang (Rupiah)"
+        angka_rapi, hasil_teks = konversi_terbilang(
+            input_saat_ini, mode_rupiah=is_rupiah, gaya_huruf=gaya_huruf
+        )
+
+        st.markdown(
+            f"""
+<div class="result-card">
+    <div class="result-label">Hasil Terbilang</div>
+    <div class="result-number-preview">Nominal: {html.escape(angka_rapi)}</div>
+    <p class="result-text">"{html.escape(hasil_teks)}"</p>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+
+        st.caption("Klik ikon salin di pojok kanan kotak berikut untuk menyalin teks:")
+        st.code(hasil_teks, language=None)
+
+        item_baru = (angka_rapi, hasil_teks)
+        if not st.session_state.riwayat or st.session_state.riwayat[0] != item_baru:
+            st.session_state.riwayat.insert(0, item_baru)
+            st.session_state.riwayat = st.session_state.riwayat[:5]
+
+    except ValueError as err:
+        st.error(f"⚠️ {err}")
+
+# --- Bagian Riwayat & Panduan ---
+if st.session_state.riwayat:
+    with st.expander("🕒 Riwayat Konversi Terakhir", expanded=False):
+        for nominal, teks in st.session_state.riwayat:
+            st.markdown(f"**{nominal}** → *{teks}*")
+
+with st.expander("📘 Aturan Format Penulisan Angka"):
+    st.markdown(
+        """
+        * **Pemisah Ribuan:** Gunakan tanda titik (`.`) setiap 3 digit, misalnya `100.000` atau `2.500.000` (tanpa titik juga tetap diterima).
+        * **Pemisah Desimal:** Gunakan tanda koma (`,`), misalnya `12,05` dibaca *Dua belas koma nol lima*.
+        * **Bilangan Negatif:** Awali dengan tanda minus (`-`), misalnya `-50.000` dibaca *Minus lima puluh ribu*.
+        * **Batas Maksimal:** Mendukung konversi hingga skala **999 Kuadriliun**.
+        """
+    )
+
+st.markdown(
+    """
+<div class="footer-note">
+    Aplikasi Konversi Angka ke Terbilang Bahasa Indonesia • Dibuat dengan Python & Streamlit
+</div>
+""",
+    unsafe_allow_html=True,
+)
